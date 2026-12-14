@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Desk Clock · Focus</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--a:#ff9db0;--bg:#000;--dim:#8a8a8f;--card:#14100f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0}
+html,body{height:100%;background:var(--bg);color:#fff;font-family:'DM Sans',ui-rounded,system-ui,sans-serif;overflow:hidden;user-select:none}
+#app{height:100%;display:grid;grid-template-columns:1.7fr 1fr;gap:12px;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+body.immersive #app{grid-template-columns:1fr}
+body.immersive .panel{display:none}
+.clock{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;cursor:pointer}
+#time{display:flex;align-items:center;font-weight:900;font-size:min(24vw,46vh);line-height:1;letter-spacing:-.03em;text-shadow:0 0 40px rgba(255,255,255,.35);font-variant-numeric:tabular-nums}
+.colon{display:flex;flex-direction:column;gap:.16em;margin:0 .06em}
+.colon i{width:.16em;height:.16em;border-radius:50%;background:#ccc;transition:opacity .3s}
+.colon.off i{opacity:.15}
+#ss{font-size:.22em;color:var(--dim);margin-left:.3em;align-self:flex-end;margin-bottom:.15em;text-shadow:none}
+#date{margin-top:2vh;color:var(--dim);font-weight:500;font-size:clamp(14px,3vh,22px);letter-spacing:.04em}
+.panel{background:linear-gradient(160deg,#241a1a,#0c0909);border-radius:28px;padding:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:0;overflow:auto}
+.tabs{display:flex;gap:6px;background:#00000066;padding:4px;border-radius:999px}
+.tabs button{border:0;background:none;color:var(--dim);font:700 13px inherit;font-family:inherit;padding:8px 14px;border-radius:999px;cursor:pointer}
+.tabs button.on{background:var(--a);color:#200}
+.ring{position:relative;width:min(44vh,200px,40vw);aspect-ratio:1}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:9;stroke-linecap:round}
+.ring .bg{stroke:#ffffff14}.ring .fg{stroke:var(--a);transition:stroke-dashoffset .5s linear}
+#left{position:absolute;inset:0;display:grid;place-items:center;font-weight:900;font-size:min(9vh,38px);font-variant-numeric:tabular-nums}
+.btns{display:flex;gap:10px}
+.btns button{border:0;font:700 16px inherit;font-family:inherit;padding:12px 26px;border-radius:999px;cursor:pointer;background:#ffffff1a;color:#fff}
+.btns #go{background:var(--a);color:#200;min-width:110px}
+.btns button:active{transform:scale(.95)}
+.stats{color:var(--dim);font-size:13px;text-align:center;line-height:1.5}
+.stats b{color:#fff}
+#goal{color:var(--a);font-weight:700}
+.dock{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:center;pointer-events:none;transition:opacity .4s}
+.dock div{pointer-events:auto;display:flex;gap:6px;background:#1c1c1ecc;backdrop-filter:blur(12px);padding:6px;border-radius:999px}
+.dock button{border:0;width:42px;height:42px;border-radius:50%;background:none;color:#fff;font-size:17px;cursor:pointer;font-family:inherit;font-weight:700}
+.dock button.on{background:var(--a);color:#200}
+body.hideDock .dock{opacity:0;pointer-events:none}
+body.night{filter:brightness(.45)}
+@media (orientation:portrait){
+ #app{grid-template-columns:1fr;grid-template-rows:1fr auto;padding-bottom:70px}
+ #time{font-size:min(27vw,20vh)}
+ .panel{padding:14px;gap:10px}
+ .ring{width:min(30vh,56vw)}
+}
+</style>
+</head>
+<body>
+<main id="app">
+ <section class="clock" id="clock" title="Tap to hide/show focus panel">
+  <div id="time"><span id="hh"></span><span class="colon" id="col"><i></i><i></i></span><span id="mm"></span><span id="ss"></span></div>
+  <div id="date"></div>
+ </section>
+ <aside class="panel">
+  <div class="tabs" id="tabs">
+   <button data-m="focus" class="on">Focus</button><button data-m="short">Break</button><button data-m="long">Long</button>
+  </div>
+  <div class="ring"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle class="fg" id="fg" cx="50" cy="50" r="44" stroke-dasharray="276.46" stroke-dashoffset="0"/></svg><div id="left">25:00</div></div>
+  <div class="btns"><button id="reset" aria-label="Reset">↺</button><button id="go">Start</button><button id="skip" aria-label="Skip">⏭</button></div>
+  <div class="stats">Today: <b id="today">0</b> min · <b id="sess">0</b> sessions<br><span id="goal">Stay locked in 🎯</span></div>
+ </aside>
+</main>
+<nav class="dock"><div>
+ <button id="b24" title="12/24h">24</button>
+ <button id="bsec" title="Seconds">s</button>
+ <button id="bcol" title="Accent colour">🎨</button>
+ <button id="bwake" title="Keep screen awake">☀</button>
+ <button id="bnight" title="Dim">🌙</button>
+ <button id="bfs" title="Fullscreen">⛶</button>
+ <button id="binst" title="Install app" style="display:none">⬇</button>
+</div></nav>
+<script>
+const $=s=>document.querySelector(s),D={focus:25,short:5,long:15};
+const COL=['#ff9db0','#8ecbff','#a8e6a1','#ffd37a','#c9a8ff','#ffffff'];
+const day=()=>new Date().toDateString();
+let S=Object.assign({h24:false,sec:false,col:0,wake:true,night:false,date:day(),mins:0,sess:0,mode:'focus'},JSON.parse(localStorage.dc||'{}'));
+if(S.date!==day())Object.assign(S,{date:day(),mins:0,sess:0});
+const save=()=>localStorage.dc=JSON.stringify(S);
+let total=D[S.mode]*60,left=total,endAt=0,run=false,wl=null;
+
+function pad(n){return String(n).padStart(2,'0')}
+function tick(){
+ const d=new Date();let h=d.getHours();
+ if(!S.h24){h=h%12||12}else h=pad(h);
+ $('#hh').textContent=h;$('#mm').textContent=pad(d.getMinutes());
+ $('#ss').textContent=S.sec?pad(d.getSeconds()):'';
+ $('#col').classList.toggle('off',d.getMilliseconds()>500&&!S.sec?false:false);
+ $('#date').textContent=d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+ if(run){left=Math.max(0,Math.round((endAt-Date.now())/1000));if(!left)done()}
+ draw();
+}
+function draw(){
+ $('#left').textContent=pad(Math.floor(left/60))+':'+pad(left%60);
+ $('#fg').style.strokeDashoffset=276.46*(1-left/total);
+ $('#go').textContent=run?'Pause':'Start';
+ document.title=(run?$('#left').textContent+' · ':'')+'Desk Clock';
+}
+function setMode(m){S.mode=m;total=left=D[m]*60;run=false;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));save();draw()}
+function beep(){try{const c=new AudioContext();[0,.25,.5].forEach(t=>{const o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.setValueAtTime(.2,c.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+t+.2);o.start(c.currentTime+t);o.stop(c.currentTime+t+.2)})}catch(e){}navigator.vibrate&&navigator.vibrate([200,100,200])}
+function done(){
+ beep();run=false;
+ if(S.mode==='focus'){S.mins+=D.focus;S.sess++;$('#goal').textContent='Nice! Take a break 🌿';setMode(S.sess%4===0?'long':'short')}
+ else{$('#goal').textContent='Back to focus 🔥';setMode('focus')}
+ renderStats();
+}
+function renderStats(){$('#today').textContent=S.mins;$('#sess').textContent=S.sess;save()}
+$('#go').onclick=()=>{if(run){run=false}else{endAt=Date.now()+left*1000;run=true;$('#goal').textContent=S.mode==='focus'?'Deep work. No phone. 🎯':'Rest your eyes 👀';}tick()};
+$('#reset').onclick=()=>{run=false;left=total;draw()};
+$('#skip').onclick=()=>{run=false;if(S.mode==='focus')setMode('short');else setMode('focus')};
+$('#tabs').onclick=e=>{if(e.target.dataset.m)setMode(e.target.dataset.m)};
+$('#clock').onclick=()=>document.body.classList.toggle('immersive');
+
+function applyUI(){
+ document.documentElement.style.setProperty('--a',COL[S.col]);
+ $('#b24').classList.toggle('on',S.h24);$('#bsec').classList.toggle('on',S.sec);
+ $('#bwake').classList.toggle('on',S.wake);$('#bnight').classList.toggle('on',S.night);
+ document.body.classList.toggle('night',S.night);save();
+}
+$('#b24').onclick=()=>{S.h24=!S.h24;applyUI();tick()};
+$('#bsec').onclick=()=>{S.sec=!S.sec;applyUI();tick()};
+$('#bcol').onclick=()=>{S.col=(S.col+1)%COL.length;applyUI()};
+$('#bnight').onclick=()=>{S.night=!S.night;applyUI()};
+$('#bfs').onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()};
+async function wake(){try{if(S.wake&&'wakeLock'in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.onrelease=()=>wl=null}}catch(e){}}
+$('#bwake').onclick=()=>{S.wake=!S.wake;if(S.wake)wake();else{wl&&wl.release();wl=null}applyUI()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
+document.addEventListener('click',wake,{once:true});
+
+// auto-hide dock
+let t;const show=()=>{document.body.classList.remove('hideDock');clearTimeout(t);t=setTimeout(()=>document.body.classList.add('hideDock'),4000)};
+['pointerdown','pointermove'].forEach(e=>document.addEventListener(e,show));show();
+
+let dp;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;$('#binst').style.display=''});
+$('#binst').onclick=async()=>{if(dp){dp.prompt();await dp.userChoice;dp=null;$('#binst').style.display='none'}};
+addEventListener('appinstalled',()=>$('#binst').style.display='none');
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+applyUI();renderStats();setMode(S.mode);tick();setInterval(tick,250);
+</script>
+</body>
+</html>

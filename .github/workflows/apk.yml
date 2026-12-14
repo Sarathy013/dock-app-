@@ -1,0 +1,26 @@
+name: Build Android APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Wrap site as Android app
+        run: |
+          npm init -y
+          npm i @capacitor/core @capacitor/cli @capacitor/android
+          mkdir www && cp index.html manifest.webmanifest sw.js icon.svg icon-192.png icon-512.png www/
+          npx cap init "Desk Clock" com.deskclock.focus --web-dir www
+          npx cap add android
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desk-clock-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
