@@ -2,6 +2,8 @@ name: Build Android APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -24,3 +26,10 @@ jobs:
         with:
           name: desk-clock-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk desk-clock.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest desk-clock.apk --title "Desk Clock APK" --notes "Download desk-clock.apk and install it on Android."
